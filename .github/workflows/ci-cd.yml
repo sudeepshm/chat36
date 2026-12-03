@@ -10,6 +10,9 @@ jobs:
   verify:
     name: Lint, Test & Build
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: chat36
 
     steps:
       - name: Checkout repository
@@ -20,6 +23,7 @@ jobs:
         with:
           node-version: 18
           cache: npm
+          cache-dependency-path: chat36/package-lock.json
 
       - name: Setup Java 17 for Firebase Emulators
         uses: actions/setup-java@v4
@@ -31,7 +35,7 @@ jobs:
         run: npm ci
 
       - name: Install Cloud Functions dependencies from lockfile
-        working-directory: functions
+        working-directory: chat36/functions
         run: npm ci
 
       - name: Install Playwright Chromium browser
@@ -61,7 +65,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: chat36-dist
-          path: dist
+          path: chat36/dist
 
   deploy:
     name: Deploy to Firebase & Smoke Test
@@ -69,6 +73,9 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: production
+    defaults:
+      run:
+        working-directory: chat36
 
     steps:
       - name: Checkout repository
@@ -79,12 +86,13 @@ jobs:
         with:
           node-version: 18
           cache: npm
+          cache-dependency-path: chat36/package-lock.json
 
       - name: Download verified production build
         uses: actions/download-artifact@v4
         with:
           name: chat36-dist
-          path: dist
+          path: chat36/dist
 
       - name: Install root dependencies
         run: npm ci
@@ -99,6 +107,7 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           channelId: live
+          entryPoint: ./chat36
 
       - name: Deploy backend rules and indexes
         run: |
