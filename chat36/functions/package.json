@@ -1,0 +1,12 @@
+{
+  "name": "chat36-functions",
+  "description": "Cloud Functions for Chat36 anonymous polls, voting, and notifications",
+  "main": "src/index.js",
+  "engines": {
+    "node": "18"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.6.0",
+    "firebase-functions": "^5.1.1"
+  }
+}

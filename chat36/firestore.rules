@@ -1,0 +1,102 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasNoAccountIds(data) {
+      return !('uid' in data)
+        && !('authorId' in data)
+        && !('senderId' in data)
+        && !('creatorUid' in data)
+        && !('userId' in data)
+        && !('ownerId' in data);
+    }
+
+    function validGroup(data) {
+      return data.keys().hasAll(['name', 'createdAt'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 60
+        && data.createdAt is timestamp;
+    }
+
+    function validPublicMessage(data) {
+      return data.keys().hasAll(['type', 'createdAt', 'groupId'])
+        && data.type in ['text', 'image']
+        && data.groupId is string
+        && data.createdAt is timestamp
+        && (
+          data.type != 'text'
+          || (
+            'text' in data
+            && data.text is string
+            && data.text.matches('.*\\S.*')
+            && data.text.size() <= 2000
+          )
+        )
+        && (
+          data.type != 'image'
+          || (
+            'imageUrl' in data
+            && data.imageUrl is string
+            && 'storagePath' in data
+            && data.storagePath is string
+            && data.storagePath.matches('^images/[0-9a-fA-F-]{36}\\.(jpg|jpeg|png|webp)$')
+            && (!('caption' in data) || (data.caption is string && data.caption.size() <= 500))
+          )
+        );
+    }
+
+    match /groups/{groupId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && hasNoAccountIds(request.resource.data) && validGroup(request.resource.data);
+      allow update, delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn()
+          && hasNoAccountIds(request.resource.data)
+          && validPublicMessage(request.resource.data)
+          && request.resource.data.groupId == groupId;
+        allow update, delete: if false;
+      }
+    }
+
+    match /{path=**}/messages/{messageId} {
+      allow read: if isSignedIn();
+    }
+
+    match /users/{uid} {
+      allow read, write: if false;
+
+      match /ownedMessages/{messageId} {
+        allow read, create: if isSignedIn() && request.auth.uid == uid;
+        allow update, delete: if false;
+      }
+
+      match /ballots/{pollId} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow write: if false;
+      }
+
+      match /hiddenPolls/{pollId} {
+        allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
+
+      match /notifications/{notificationId} {
+        allow read, update: if isSignedIn() && request.auth.uid == uid;
+        allow create, delete: if false;
+      }
+    }
+
+    match /pollSecrets/{pollId} {
+      allow read, write: if false;
+    }
+
+    match /voteMutations/{mutationId} {
+      allow read, write: if false;
+    }
+  }
+}
